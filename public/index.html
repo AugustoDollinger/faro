@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#151210" id="theme-color-meta" />
+  <meta name="description" content="Faro — Controle simples de gastos do dia a dia." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>Faro</title>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- LOGIN VIEW -->
+    <section id="login-view" class="center-screen hidden" aria-labelledby="login-heading">
+      <div class="auth-card">
+        <img src="./assets/icon-512.png" alt="Faro" class="auth-avatar" />
+        <h1 id="login-heading">Faro</h1>
+        <p class="subtitle">Digite seu PIN para abrir seu controle pessoal.</p>
+        <form id="login-form" class="stack-md">
+          <input id="login-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Seu PIN" required />
+          <button type="submit" class="btn btn-primary btn-lg">Entrar</button>
+          <p id="login-error" class="error-msg" role="alert"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- ONBOARDING VIEW (30 segundos, sem dados hardcoded) -->
+    <section id="onboarding-view" class="center-screen hidden" aria-labelledby="onboarding-title">
+      <div class="onboarding-card">
+        <div class="onboarding-hero">
+          <img src="./assets/icon-512.png" alt="Faro" class="onboarding-mascot" />
+          <div>
+            <span class="eyebrow">BEM-VINDO AO FARO</span>
+            <h1 id="onboarding-title">Vamos configurar em 30s</h1>
+            <p class="subtitle">Enxergue os gastos soltos da semana com leveza e zero burocracia.</p>
+          </div>
+        </div>
+
+        <form id="onboarding-form" class="stack-lg">
+          <div class="ob-step">
+            <label class="field">
+              <span>1. Qual é a sua renda mensal aproximada?</span>
+              <div class="money-input-wrap">
+                <span class="money-prefix">R$</span>
+                <input id="ob-income" type="text" inputmode="decimal" placeholder="Ex.: 3500" required />
+              </div>
+            </label>
+            <label class="field">
+              <span>Quanto quer guardar por mês? <small>(opcional)</small></span>
+              <div class="money-input-wrap">
+                <span class="money-prefix">R$</span>
+                <input id="ob-savings" type="text" inputmode="decimal" placeholder="Ex.: 500" />
+              </div>
+            </label>
+          </div>
+
+          <div class="ob-step">
+            <div class="row-between">
+              <span class="step-label">2. Contas fixas do mês <small>(opcional)</small></span>
+              <button type="button" id="ob-add-fixed-btn" class="btn-text">+ Adicionar</button>
+            </div>
+            <p class="hint">Contas fixas já saem automaticamente do cálculo — você não precisa lançar todo mês.</p>
+            <div id="ob-fixed-list" class="stack-sm"></div>
+          </div>
+
+          <div class="ob-step">
+            <span class="step-label">3. Quais gastos soltos colocar <strong>No faro</strong>?</span>
+            <p class="hint">Defina um limite semanal para os seus maiores vilões (pode mudar depois).</p>
+            <div id="ob-watch-list" class="stack-sm"></div>
+          </div>
+
+          <p id="ob-error" class="error-msg" role="alert"></p>
+          <button type="submit" class="btn btn-primary btn-lg">Começar a farejar</button>
+          <button type="button" id="ob-restore-backup-btn" class="btn btn-secondary btn-sm">Já tenho um backup (.json)</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- MAIN APP -->
+    <div id="main-view" class="main-view hidden">
+      <header class="topbar">
+        <div class="brand-row">
+          <img src="./assets/icon-192.png" alt="Faro" class="brand-icon" />
+          <div>
+            <strong class="brand-name">Faro</strong>
+            <span id="topbar-subtitle" class="brand-sub">Modo noite</span>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="open-calc-btn" class="icon-btn" aria-label="Abrir calculadora" title="Calculadora">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="3" width="16" height="18" rx="3"/>
+              <line x1="8" y1="7" x2="16" y2="7"/>
+              <line x1="8" y1="12" x2="8.01" y2="12"/>
+              <line x1="12" y1="12" x2="12.01" y2="12"/>
+              <line x1="16" y1="12" x2="16.01" y2="12"/>
+              <line x1="8" y1="16" x2="8.01" y2="16"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+              <line x1="16" y1="16" x2="16.01" y2="16"/>
+            </svg>
+          </button>
+          <button type="button" id="theme-toggle-btn" class="theme-pill-btn" aria-label="Alternar tema" title="Alternar tema">Auto</button>
+        </div>
+      </header>
+
+      <!-- TAB 1: HOJE -->
+      <main id="page-hoje" class="tab-page active">
+        <section class="hero-wrap">
+          <button type="button" id="hero-pixel-pet" class="pixel-pet-peek" aria-label="Mascote — toque para interagir"></button>
+          <section class="hero-balance-card">
+            <div class="hero-balance-top">
+              <span class="eyebrow">LIVRE ESTA SEMANA</span>
+              <span id="week-range-badge" class="pill-soft">esta semana</span>
+            </div>
+            <strong id="available-week-value" class="hero-amount">R$ 0,00</strong>
+            <div class="hero-sub-grid">
+              <div class="hero-sub-item">
+                <span>Resta no mês</span>
+                <strong id="remaining-month-value">R$ 0,00</strong>
+              </div>
+              <div class="hero-sub-item">
+                <span>Gasto na semana</span>
+                <strong id="spent-week-value">R$ 0,00</strong>
+              </div>
+            </div>
+            <button type="button" id="receivable-banner" class="receivable-pill hidden">
+              <span>A receber de compras divididas:</span>
+              <strong id="receivable-banner-amount">R$ 0,00</strong>
+            </button>
+          </section>
+        </section>
+
+        <section class="mascot-card status-strip" id="mascot-card">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div class="mascot-copy">
+            <h2 id="mascot-title">Tudo tranquilo por aqui</h2>
+            <p id="mascot-message">Seus gastos da semana seguem sob controle.</p>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">NO FARO · ESTA SEMANA</span>
+              <h3>Gastos soltos</h3>
+            </div>
+            <button type="button" class="btn-text" data-go-tab="plano">Ajustar limites</button>
+          </div>
+          <div id="radar-list" class="radar-grid"></div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">RECENTES</span>
+              <h3>Últimos lançamentos</h3>
+            </div>
+            <button type="button" class="btn-text" data-go-tab="gastos">Ver todos</button>
+          </div>
+          <div id="recent-tx-list" class="tx-list"></div>
+        </section>
+      </main>
+
+      <!-- TAB 2: GASTOS -->
+      <main id="page-gastos" class="tab-page hidden">
+        <section class="gastos-toolbar">
+          <div class="month-switcher">
+            <button type="button" id="month-prev-btn" class="icon-btn-sm" aria-label="Mês anterior">‹</button>
+            <strong id="active-month-label">Mês atual</strong>
+            <button type="button" id="month-next-btn" class="icon-btn-sm" aria-label="Próximo mês">›</button>
+          </div>
+          <button type="button" id="open-import-btn" class="btn btn-secondary btn-sm">Importar extrato</button>
+        </section>
+
+        <section class="month-strip" id="gastos-month-strip">
+          <div>
+            <span>Gastos do mês</span>
+            <strong id="gastos-month-total">R$ 0,00</strong>
+          </div>
+          <div>
+            <span>Resta no mês</span>
+            <strong id="gastos-month-remaining">R$ 0,00</strong>
+          </div>
+        </section>
+
+        <div class="search-wrap">
+          <input id="tx-search" type="search" placeholder="Buscar gasto, lugar ou nota..." autocomplete="off" />
+        </div>
+        <div id="tx-filter-chips" class="chips-scroll" role="group" aria-label="Filtrar por categoria"></div>
+
+        <div id="full-tx-list" class="tx-grouped-list"></div>
+      </main>
+
+      <!-- TAB 3: PLANO -->
+      <main id="page-plano" class="tab-page hidden">
+        <section class="card stack-md">
+          <div class="row-between">
+            <div>
+              <span class="eyebrow">BASE DO MÊS</span>
+              <h3>Renda mensal</h3>
+            </div>
+            <strong id="plan-income-display" class="accent-num">R$ 0,00</strong>
+          </div>
+          <form id="income-form" class="inline-form">
+            <div class="money-input-wrap flex-1">
+              <span class="money-prefix">R$</span>
+              <input id="plan-income-input" type="text" inputmode="decimal" placeholder="Renda mensal" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Salvar</button>
+          </form>
+          <div class="plan-summary-line" id="plan-budget-summary"></div>
+        </section>
+
+        <section class="card stack-md">
+          <div class="row-between">
+            <div>
+              <span class="eyebrow">AUTOMÁTICO TODO MÊS</span>
+              <h3>Contas fixas</h3>
+            </div>
+            <strong id="fixed-total-display" class="muted-num">R$ 0,00</strong>
+          </div>
+          <div id="fixed-list" class="stack-sm"></div>
+          <form id="fixed-add-form" class="grid-form">
+            <input id="fixed-name" type="text" placeholder="Ex.: Internet, Casa, MEI" required />
+            <div class="money-input-wrap">
+              <span class="money-prefix">R$</span>
+              <input id="fixed-amount" type="text" inputmode="decimal" placeholder="Valor" required />
+            </div>
+            <button type="submit" class="btn btn-secondary btn-sm">Adicionar fixa</button>
+          </form>
+        </section>
+
+        <section class="card stack-md">
+          <div class="row-between">
+            <div>
+              <span class="eyebrow">RADAR E LIMITES</span>
+              <h3>Categorias &amp; No faro</h3>
+            </div>
+          </div>
+          <p class="hint">Ative <strong>No faro</strong> nas categorias que você quer acompanhar toda semana na tela Hoje.</p>
+          <div id="categories-manage-list" class="stack-sm"></div>
+          <form id="category-add-form" class="grid-form-cat">
+            <input id="new-cat-emoji" type="text" maxlength="4" value="✨" aria-label="Emoji" class="emoji-input" />
+            <input id="new-cat-label" type="text" maxlength="40" placeholder="Nova categoria..." required />
+            <button type="submit" class="btn btn-secondary btn-sm">Criar</button>
+          </form>
+        </section>
+
+        <section class="card stack-md">
+          <div class="row-between">
+            <div>
+              <span class="eyebrow">OBJETIVOS</span>
+              <h3>Metas</h3>
+            </div>
+          </div>
+          <div id="goals-list" class="stack-sm"></div>
+          <form id="goal-add-form" class="stack-sm">
+            <div class="grid-2">
+              <input id="goal-name" type="text" placeholder="Nome da meta (ex.: Reserva)" required />
+              <div class="money-input-wrap">
+                <span class="money-prefix">R$</span>
+                <input id="goal-target" type="text" inputmode="decimal" placeholder="Valor-alvo" required />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="money-input-wrap">
+                <span class="money-prefix">R$</span>
+                <input id="goal-saved" type="text" inputmode="decimal" placeholder="Já guardado (opcional)" />
+              </div>
+              <div class="money-input-wrap">
+                <span class="money-prefix">R$</span>
+                <input id="goal-monthly" type="text" inputmode="decimal" placeholder="Guardar/mês (opcional)" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-secondary btn-sm">Adicionar meta</button>
+          </form>
+        </section>
+
+        <section class="card stack-md">
+          <div class="row-between">
+            <div>
+              <span class="eyebrow">LISTA ANTI-IMPULSO</span>
+              <h3>Compras em espera</h3>
+            </div>
+          </div>
+          <p class="hint">Deixe a vontade esfriar alguns dias antes de comprar.</p>
+          <div id="wishlist-list" class="stack-sm"></div>
+          <form id="wishlist-add-form" class="stack-sm">
+            <div class="grid-2">
+              <input id="wish-name" type="text" placeholder="O que deu vontade de comprar?" required />
+              <div class="money-input-wrap">
+                <span class="money-prefix">R$</span>
+                <input id="wish-price" type="text" inputmode="decimal" placeholder="Preço" required />
+              </div>
+            </div>
+            <div class="inline-form">
+              <label class="inline-label">Esperar <input id="wish-days" type="number" min="1" max="180" value="7" class="tiny-input" /> dias</label>
+              <button type="submit" class="btn btn-secondary btn-sm">Colocar em espera</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card stack-md">
+          <div>
+            <span class="eyebrow">AJUSTES &amp; BACKUP</span>
+            <h3>Seus dados</h3>
+          </div>
+          <div class="stack-xs">
+            <span class="step-label">Tema do app</span>
+            <p class="hint">No automático: claro de dia (6h–19h) e escuro de noite.</p>
+            <div class="theme-segment" role="group" aria-label="Tema do app">
+              <button type="button" class="theme-seg-btn" data-set-theme="auto">Auto</button>
+              <button type="button" class="theme-seg-btn" data-set-theme="light">Claro</button>
+              <button type="button" class="theme-seg-btn" data-set-theme="dark">Escuro</button>
+            </div>
+          </div>
+          <div class="stack-sm">
+            <label class="field">
+              <span>Ignorar transferências próprias na importação <small>(opcional — ex.: seu nome separado por vírgula)</small></span>
+              <div class="inline-form">
+                <input id="self-keywords-input" type="text" placeholder="Ex.: SEU NOME" class="flex-1" />
+                <button type="button" id="save-keywords-btn" class="btn btn-secondary btn-sm">Salvar</button>
+              </div>
+            </label>
+          </div>
+          <div id="rules-section" class="stack-sm hidden">
+            <span class="step-label">Regras aprendidas na importação</span>
+            <div id="rules-list" class="chips-wrap"></div>
+          </div>
+          <div class="grid-2">
+            <button type="button" id="download-backup-btn" class="btn btn-secondary btn-sm">Baixar backup</button>
+            <button type="button" id="restore-backup-btn" class="btn btn-secondary btn-sm">Restaurar backup</button>
+            <input id="restore-backup-input" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+          <p id="storage-mode-hint" class="hint hidden">Modo offline: seus dados ficam salvos neste aparelho. Baixe um backup de vez em quando.</p>
+          <div class="row-between footer-meta">
+            <span id="version-tag" class="hint">Faro v1.0.0</span>
+            <button type="button" id="logout-btn" class="btn-text danger-text hidden">Sair</button>
+          </div>
+        </section>
+      </main>
+
+      <!-- FLOATING QUICK-ADD BUTTON -->
+      <button type="button" id="fab-add-btn" class="fab" aria-label="Registrar gasto rápido">
+        <span class="fab-plus">+</span>
+        <span class="fab-label">Gasto</span>
+      </button>
+
+      <!-- BOTTOM NAVIGATION -->
+      <nav class="bottom-nav" aria-label="Navegação principal">
+        <button type="button" class="nav-btn active" data-tab="hoje" aria-current="page">
+          <span class="nav-icon" aria-hidden="true">🐾</span>
+          <span>Hoje</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="gastos">
+          <span class="nav-icon" aria-hidden="true">🧾</span>
+          <span>Gastos</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="plano">
+          <span class="nav-icon" aria-hidden="true">🎯</span>
+          <span>Plano</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET: QUICK ADD (3 SEGUNDOS) -->
+  <dialog id="quick-add-sheet" class="sheet">
+    <form id="quick-add-form" class="sheet-body" method="dialog">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div class="segmented" role="group" aria-label="Tipo">
+          <button type="button" class="seg-btn active" data-tx-type="expense">Gasto</button>
+          <button type="button" class="seg-btn" data-tx-type="income">Entrada extra</button>
+        </div>
+        <button type="button" class="icon-btn-sm" data-close-sheet aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="quick-amount-box">
+        <span class="quick-currency">R$</span>
+        <input id="qa-amount" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" required />
+      </div>
+      <div id="qa-calc-preview" class="qa-calc-preview hidden" aria-live="polite"></div>
+
+      <div class="calc-ops-row" aria-label="Operações rápidas">
+        <button type="button" class="calc-op-btn" data-qa-op="+">+</button>
+        <button type="button" class="calc-op-btn" data-qa-op="−">−</button>
+        <button type="button" class="calc-op-btn" data-qa-op="×">×</button>
+        <button type="button" class="calc-op-btn" data-qa-op="÷">÷</button>
+        <button type="button" class="calc-op-btn eq" data-qa-op="=">=</button>
+      </div>
+
+      <div class="quick-presets" aria-label="Atalhos de valor">
+        <button type="button" class="preset-chip" data-add-amount="10">+10</button>
+        <button type="button" class="preset-chip" data-add-amount="15">+15</button>
+        <button type="button" class="preset-chip" data-add-amount="20">+20</button>
+        <button type="button" class="preset-chip" data-add-amount="50">+50</button>
+      </div>
+
+      <div id="qa-categories-wrap" class="stack-xs">
+        <span class="eyebrow">CATEGORIA</span>
+        <div id="qa-category-grid" class="cat-chip-grid"></div>
+      </div>
+
+      <input id="qa-description" type="text" maxlength="120" placeholder="Onde foi? (opcional — ex.: mercado, uber)" />
+
+      <details class="more-options" id="qa-more-details">
+        <summary>Mais opções (data, compra dividida)</summary>
+        <div class="stack-sm more-options-body">
+          <label class="field">
+            <span>Data</span>
+            <input id="qa-date" type="date" />
+          </label>
+          <label class="field" id="qa-shared-wrap">
+            <span>Parte de outra pessoa (vai te devolver)</span>
+            <div class="money-input-wrap">
+              <span class="money-prefix">R$</span>
+              <input id="qa-shared" type="text" inputmode="decimal" placeholder="0,00" />
+            </div>
+          </label>
+          <label class="field">
+            <span>Nota</span>
+            <input id="qa-note" type="text" maxlength="300" placeholder="Alguma observação" />
+          </label>
+        </div>
+      </details>
+
+      <p id="qa-error" class="error-msg" role="alert"></p>
+      <div class="peek-btn-wrap" id="qa-submit-wrap">
+        <span id="qa-pixel-pet" class="btn-pixel-peek" aria-hidden="true"></span>
+        <button type="submit" class="btn btn-primary btn-lg peek-btn-front">Registrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- BOTTOM SHEET: EDIT TRANSACTION -->
+  <dialog id="edit-tx-sheet" class="sheet">
+    <form id="edit-tx-form" class="sheet-body" method="dialog">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3>Editar lançamento</h3>
+        <button type="button" class="icon-btn-sm" data-close-sheet aria-label="Fechar">✕</button>
+      </div>
+      <input id="edit-tx-id" type="hidden" />
+
+      <div class="grid-2">
+        <label class="field">
+          <span>Valor</span>
+          <div class="money-input-wrap">
+            <span class="money-prefix">R$</span>
+            <input id="edit-tx-amount" type="text" inputmode="decimal" required />
+          </div>
+        </label>
+        <label class="field">
+          <span>Data</span>
+          <input id="edit-tx-date" type="date" required />
+        </label>
+      </div>
+
+      <label class="field" id="edit-tx-cat-wrap">
+        <span>Categoria</span>
+        <select id="edit-tx-category"></select>
+      </label>
+
+      <label class="field">
+        <span>Descrição</span>
+        <input id="edit-tx-description" type="text" maxlength="120" />
+      </label>
+
+      <label class="field">
+        <span>Nota</span>
+        <input id="edit-tx-note" type="text" maxlength="300" placeholder="Opcional" />
+      </label>
+
+      <div id="edit-tx-shared-box" class="shared-box stack-xs">
+        <label class="field">
+          <span>Parte de outra pessoa (opcional)</span>
+          <div class="money-input-wrap">
+            <span class="money-prefix">R$</span>
+            <input id="edit-tx-shared" type="text" inputmode="decimal" placeholder="0,00" />
+          </div>
+        </label>
+        <label class="check-row">
+          <input id="edit-tx-shared-received" type="checkbox" />
+          <span>Já recebi essa parte de volta</span>
+        </label>
+      </div>
+
+      <label class="check-row" id="edit-tx-learn-row">
+        <input id="edit-tx-learn" type="checkbox" />
+        <span>Sempre usar esta categoria para este lugar</span>
+      </label>
+
+      <p id="edit-tx-error" class="error-msg" role="alert"></p>
+      <div class="sheet-actions">
+        <button type="button" id="delete-tx-btn" class="btn btn-danger-ghost">Apagar</button>
+        <button type="submit" class="btn btn-primary flex-1">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- BOTTOM SHEET: IMPORT STATEMENT (CSV / OFX) -->
+  <dialog id="import-sheet" class="sheet sheet-tall">
+    <div class="sheet-body">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div>
+          <span class="eyebrow">IMPORTAÇÃO</span>
+          <h3>Importar extrato (CSV / OFX)</h3>
+        </div>
+        <button type="button" class="icon-btn-sm" data-close-sheet aria-label="Fechar">✕</button>
+      </div>
+
+      <!-- STEP 1: PICK FILE -->
+      <div id="import-step-pick" class="stack-md">
+        <label class="dropzone" for="import-file-input">
+          <span class="dropzone-icon">📄</span>
+          <strong>Escolher arquivo CSV ou OFX</strong>
+          <span class="hint">Funciona com Nubank (conta e fatura) e Itaú</span>
+          <input id="import-file-input" type="file" accept=".csv,.ofx,.txt,text/csv,application/octet-stream" class="hidden" />
+        </label>
+
+        <details class="guide-box" open>
+          <summary>Como baixar o arquivo no seu banco (leva 20s)</summary>
+          <div class="guide-content">
+            <p><strong>Nubank (Conta):</strong> Abra a Conta → toque em <em>Pedir extrato</em> → escolha o mês → selecione <strong>CSV</strong> ou <strong>OFX</strong> (chega no e-mail ou baixa direto).</p>
+            <p><strong>Nubank (Fatura do Cartão):</strong> No app ou site (app.nubank.com.br) → abra a fatura → toque em <em>Exportar</em> → escolha <strong>CSV</strong> ou <strong>OFX</strong>.</p>
+            <p><strong>Itaú (Conta ou Cartão):</strong> No app ou site do Itaú → vá em <em>Extrato</em> → <em>Salvar em outros formatos</em> → escolha <strong>OFX</strong> ou <strong>CSV</strong>.</p>
+            <p class="hint">Dica: o Faro detecta automaticamente o que você já lançou manualmente e ignora pagamentos de fatura e Caixinhas.</p>
+          </div>
+        </details>
+
+        <p id="import-error" class="error-msg" role="alert"></p>
+      </div>
+
+      <!-- STEP 2: PREVIEW & CONFIRM -->
+      <div id="import-step-preview" class="stack-md hidden">
+        <div class="import-summary-bar">
+          <div>
+            <strong id="import-format-label">CSV</strong>
+            <span id="import-counts-label" class="hint"></span>
+          </div>
+          <button type="button" id="import-pick-another-btn" class="btn-text">Outro arquivo</button>
+        </div>
+
+        <label class="check-row">
+          <input id="import-learn-rules" type="checkbox" checked />
+          <span>Lembrar categorias que eu ajustar nas próximas importações</span>
+        </label>
+
+        <div id="import-preview-list" class="import-list"></div>
+
+        <p id="import-commit-error" class="error-msg" role="alert"></p>
+        <button type="button" id="import-commit-btn" class="btn btn-primary btn-lg">Importar selecionados</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- BOTTOM SHEET: CALCULATOR -->
+  <dialog id="calc-sheet" class="sheet">
+    <div class="sheet-body">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div>
+          <span class="eyebrow">CALCULADORA</span>
+          <h3>Conta rápida</h3>
+        </div>
+        <button type="button" class="icon-btn-sm" data-close-sheet aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="calc-display" aria-live="polite">
+        <div id="calc-expr" class="calc-expr"></div>
+        <strong id="calc-result" class="calc-result">0</strong>
+      </div>
+
+      <div id="calc-impact" class="calc-impact hidden"></div>
+
+      <div class="calc-grid" role="group" aria-label="Teclado da calculadora">
+        <button type="button" class="calc-key muted-key" data-calc-key="C">C</button>
+        <button type="button" class="calc-key muted-key" data-calc-key="BACK" aria-label="Apagar">⌫</button>
+        <button type="button" class="calc-key muted-key" data-calc-key="%">%</button>
+        <button type="button" class="calc-key op" data-calc-key="÷">÷</button>
+
+        <button type="button" class="calc-key" data-calc-key="7">7</button>
+        <button type="button" class="calc-key" data-calc-key="8">8</button>
+        <button type="button" class="calc-key" data-calc-key="9">9</button>
+        <button type="button" class="calc-key op" data-calc-key="×">×</button>
+
+        <button type="button" class="calc-key" data-calc-key="4">4</button>
+        <button type="button" class="calc-key" data-calc-key="5">5</button>
+        <button type="button" class="calc-key" data-calc-key="6">6</button>
+        <button type="button" class="calc-key op" data-calc-key="−">−</button>
+
+        <button type="button" class="calc-key" data-calc-key="1">1</button>
+        <button type="button" class="calc-key" data-calc-key="2">2</button>
+        <button type="button" class="calc-key" data-calc-key="3">3</button>
+        <button type="button" class="calc-key op" data-calc-key="+">+</button>
+
+        <button type="button" class="calc-key" data-calc-key="00">00</button>
+        <button type="button" class="calc-key" data-calc-key="0">0</button>
+        <button type="button" class="calc-key" data-calc-key=",">,</button>
+        <button type="button" class="calc-key eq" data-calc-key="=">=</button>
+      </div>
+
+      <button type="button" id="calc-to-expense-btn" class="btn btn-primary btn-lg" disabled>Lançar como gasto</button>
+    </div>
+  </dialog>
+
+  <!-- TOAST WITH UNDO -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">
+    <span id="toast-text">Salvo!</span>
+    <button type="button" id="toast-undo-btn" class="btn-text hidden">Desfazer</button>
+  </div>
+
+  <script src="./app.js" type="module"></script>
+</body>
+</html>
