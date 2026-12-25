@@ -1,4 +1,5 @@
 # Faro — Controle Financeiro Pessoal (Offline-First)
+# Projeto vibe-coded!
 
 PWA mobile-first leve, **100% gratuita** (roda direto no **GitHub Pages**, sem servidor pago), feita para controlar os gastos soltos do dia a dia em **3 segundos**.
 
