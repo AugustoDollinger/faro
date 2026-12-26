@@ -1,4 +1,4 @@
-const CACHE_NAME = 'faro-v1.3.0';
+const CACHE_NAME = 'faro-v1.4.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -11,9 +11,14 @@ const STATIC_ASSETS = [
   './manifest.webmanifest',
   './assets/icon-192.png',
   './assets/icon-512.png',
-  './assets/dark-calm.png',
-  './assets/dark-sniffing.png',
-  './assets/light-calm.png',
+  './assets/sprites/light-idle.png',
+  './assets/sprites/light-sniff.png',
+  './assets/sprites/light-walk.png',
+  './assets/sprites/light-happy.png',
+  './assets/sprites/dark-idle.png',
+  './assets/sprites/dark-sniff.png',
+  './assets/sprites/dark-walk.png',
+  './assets/sprites/dark-happy.png',
 ];
 
 self.addEventListener('install', (event) => {

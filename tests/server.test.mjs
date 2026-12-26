@@ -132,6 +132,32 @@ test('fluxo completo: onboarding, gasto rápido, edição, importação CSV com 
     });
     assert.equal(restored.status, 200);
     assert.equal(restored.data.transactions.length, 2);
+
+    // 6. Editar meta e adicionar/retirar valor livre
+    const goalId = restored.data.goals[0].id;
+    const goalAdded = await env.request(`/api/goals/${goalId}`, {
+      method: 'PATCH',
+      body: { addSavedCents: 1250 },
+    });
+    assert.equal(goalAdded.status, 200);
+    assert.equal(goalAdded.data.goals[0].savedCents, 1250);
+
+    const goalSub = await env.request(`/api/goals/${goalId}`, {
+      method: 'PATCH',
+      body: { addSavedCents: -250 },
+    });
+    assert.equal(goalSub.status, 200);
+    assert.equal(goalSub.data.goals[0].savedCents, 1000);
+
+    const goalEdited = await env.request(`/api/goals/${goalId}`, {
+      method: 'PATCH',
+      body: { name: 'Reserva Turbo', targetCents: 800000, savedCents: 15000, monthlyContributionCents: 30000 },
+    });
+    assert.equal(goalEdited.status, 200);
+    assert.equal(goalEdited.data.goals[0].name, 'Reserva Turbo');
+    assert.equal(goalEdited.data.goals[0].targetCents, 800000);
+    assert.equal(goalEdited.data.goals[0].savedCents, 15000);
+    assert.equal(goalEdited.data.goals[0].monthlyContributionCents, 30000);
   } finally {
     await env.close();
   }
@@ -152,9 +178,14 @@ test('serve todos os arquivos estáticos da PWA offline-first e mascotes flat', 
       '/sw.js',
       '/assets/icon-192.png',
       '/assets/icon-512.png',
-      '/assets/dark-calm.png',
-      '/assets/dark-sniffing.png',
-      '/assets/light-calm.png',
+      '/assets/sprites/light-idle.png',
+      '/assets/sprites/light-sniff.png',
+      '/assets/sprites/light-walk.png',
+      '/assets/sprites/light-happy.png',
+      '/assets/sprites/dark-idle.png',
+      '/assets/sprites/dark-sniff.png',
+      '/assets/sprites/dark-walk.png',
+      '/assets/sprites/dark-happy.png',
     ];
     for (const p of paths) {
       const res = await fetch(`${env.baseUrl}${p}`);

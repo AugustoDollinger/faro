@@ -111,7 +111,9 @@
       <!-- TAB 1: HOJE -->
       <main id="page-hoje" class="tab-page active">
         <section class="hero-wrap">
-          <button type="button" id="hero-pixel-pet" class="pixel-pet-peek" aria-label="Mascote — toque para interagir"></button>
+          <button type="button" id="hero-pixel-pet" class="hero-sprite-pet" aria-label="Mascote — toque para interagir">
+            <span id="hero-sprite-frame" class="sprite-frame"></span>
+          </button>
           <section class="hero-balance-card">
             <div class="hero-balance-top">
               <span class="eyebrow">LIVRE ESTA SEMANA</span>
@@ -500,6 +502,90 @@
       <div class="sheet-actions">
         <button type="button" id="delete-tx-btn" class="btn btn-danger-ghost">Apagar</button>
         <button type="submit" class="btn btn-primary flex-1">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- BOTTOM SHEET: DEPOSIT / WITHDRAW ON GOAL -->
+  <dialog id="goal-deposit-sheet" class="sheet">
+    <form id="goal-deposit-form" class="sheet-body" method="dialog">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div>
+          <span class="eyebrow">MOVIMENTAR META</span>
+          <h3 id="goal-deposit-title">Meta</h3>
+        </div>
+        <button type="button" class="icon-btn-sm" data-close-sheet aria-label="Fechar">✕</button>
+      </div>
+      <input id="goal-deposit-id" type="hidden" />
+
+      <div class="segmented" role="group" aria-label="Tipo de movimentação">
+        <button type="button" class="seg-btn active" data-goal-op="add">Guardar (+)</button>
+        <button type="button" class="seg-btn" data-goal-op="sub">Retirar (−)</button>
+      </div>
+
+      <div class="quick-amount-box">
+        <span class="quick-currency">R$</span>
+        <input id="goal-deposit-amount" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" required />
+      </div>
+
+      <div class="quick-presets" aria-label="Atalhos de valor">
+        <button type="button" class="preset-chip" data-goal-preset="10">+10</button>
+        <button type="button" class="preset-chip" data-goal-preset="20">+20</button>
+        <button type="button" class="preset-chip" data-goal-preset="50">+50</button>
+        <button type="button" class="preset-chip" data-goal-preset="100">+100</button>
+      </div>
+
+      <p id="goal-deposit-preview" class="hint" style="text-align: center;"></p>
+      <p id="goal-deposit-error" class="error-msg" role="alert"></p>
+      <button type="submit" id="goal-deposit-submit" class="btn btn-primary btn-lg">Confirmar</button>
+    </form>
+  </dialog>
+
+  <!-- BOTTOM SHEET: EDIT GOAL -->
+  <dialog id="edit-goal-sheet" class="sheet">
+    <form id="edit-goal-form" class="sheet-body" method="dialog">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3>Editar meta</h3>
+        <button type="button" class="icon-btn-sm" data-close-sheet aria-label="Fechar">✕</button>
+      </div>
+      <input id="edit-goal-id" type="hidden" />
+
+      <label class="field">
+        <span>Nome da meta</span>
+        <input id="edit-goal-name" type="text" maxlength="80" required />
+      </label>
+
+      <div class="grid-2">
+        <label class="field">
+          <span>Valor-alvo</span>
+          <div class="money-input-wrap">
+            <span class="money-prefix">R$</span>
+            <input id="edit-goal-target" type="text" inputmode="decimal" required />
+          </div>
+        </label>
+        <label class="field">
+          <span>Já guardado</span>
+          <div class="money-input-wrap">
+            <span class="money-prefix">R$</span>
+            <input id="edit-goal-saved" type="text" inputmode="decimal" placeholder="0,00" />
+          </div>
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Guardar por mês (opcional)</span>
+        <div class="money-input-wrap">
+          <span class="money-prefix">R$</span>
+          <input id="edit-goal-monthly" type="text" inputmode="decimal" placeholder="0,00" />
+        </div>
+      </label>
+
+      <p id="edit-goal-error" class="error-msg" role="alert"></p>
+      <div class="sheet-actions">
+        <button type="button" id="delete-goal-btn" class="btn btn-danger-ghost">Apagar</button>
+        <button type="submit" class="btn btn-primary flex-1">Salvar alterações</button>
       </div>
     </form>
   </dialog>

@@ -39,6 +39,8 @@ const state = {
   calcExpr: '',
   calcResultCents: 0,
   calcJustEvaluated: false,
+  // Goal deposit sheet state
+  goalDepositOp: 'add',
   // Toast undo timer
   toastTimer: null,
   undoHandler: null,
@@ -204,11 +206,18 @@ function renderMascotCard(overrideMood = null) {
   const mascotCard = $('#mascot-card');
   mascotCard.classList.remove('mood-calm', 'mood-sniffing', 'mood-happy');
   mascotCard.classList.add(`mood-${mood}`);
-  // Light/Day theme shows the dark dog; Dark/Night shows the light dog
+  // Light/Day theme shows the dark dog (slightly shorter); Dark/Night shows the light dog (slightly taller)
   const themeDog = state.resolvedTheme === 'light' ? 'dark' : 'light';
+  const animMap = { calm: 'idle', sniffing: 'sniff', happy: 'happy' };
+  const anim = animMap[mood] || 'idle';
+
   const heroPet = $('#hero-pixel-pet');
-  if (heroPet) {
-    heroPet.innerHTML = renderPixelDogHtml(themeDog, mood, 78);
+  const spriteFrame = $('#hero-sprite-frame');
+  if (heroPet && spriteFrame) {
+    heroPet.classList.remove('dog-dark', 'dog-light');
+    heroPet.classList.add(`dog-${themeDog}`);
+    spriteFrame.className = `sprite-frame anim-${anim}`;
+    spriteFrame.style.backgroundImage = `url('./assets/sprites/${themeDog}-${anim}.png')`;
   }
   const qaPet = $('#qa-pixel-pet');
   if (qaPet) {
@@ -822,7 +831,7 @@ function renderPlano() {
   } else {
     goalsEl.innerHTML = goals.map((g) => `
       <div class="goal-card">
-        <div class="row-between">
+        <div class="goal-card-head">
           <strong>${escapeHtml(g.name)}</strong>
           <span class="accent-num">${formatMoney(g.savedCents)} / ${formatMoney(g.targetCents)}</span>
         </div>
@@ -832,8 +841,8 @@ function renderPlano() {
         <div class="row-between">
           <span class="hint">${g.progressPct}%${g.monthlyContributionCents > 0 ? ` · ${formatMoney(g.monthlyContributionCents)}/mês` : ''}</span>
           <div class="goal-actions">
-            <button type="button" class="btn btn-secondary btn-sm" data-goal-add50="${escapeHtml(g.id)}">+ R$ 50</button>
-            <button type="button" class="btn-text danger-text" data-del-goal="${escapeHtml(g.id)}">Apagar</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-goal-deposit="${escapeHtml(g.id)}">± Valor</button>
+            <button type="button" class="btn-text" data-goal-edit="${escapeHtml(g.id)}">Editar</button>
           </div>
         </div>
       </div>
@@ -961,6 +970,61 @@ function openEditTransaction(id) {
   `).join('');
 
   $('#edit-tx-sheet').showModal();
+}
+
+/* ===========================
+   GOAL SHEETS (DEPOSIT / EDIT)
+   =========================== */
+function updateGoalDepositPreview() {
+  const id = $('#goal-deposit-id').value;
+  const goal = state.goals.find((g) => g.id === id);
+  const previewEl = $('#goal-deposit-preview');
+  const submitBtn = $('#goal-deposit-submit');
+  if (!goal || !previewEl) return;
+
+  const isAdd = state.goalDepositOp === 'add';
+  $$('#goal-deposit-sheet .seg-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.goalOp === state.goalDepositOp);
+  });
+  $$('[data-goal-preset]').forEach((btn) => {
+    btn.textContent = `${isAdd ? '+' : '−'}${btn.dataset.goalPreset}`;
+  });
+  if (submitBtn) submitBtn.textContent = isAdd ? 'Guardar na meta' : 'Retirar da meta';
+
+  const amountCents = parseCentsInput($('#goal-deposit-amount').value);
+  const delta = isAdd ? amountCents : -amountCents;
+  const nextSaved = Math.max(0, (goal.savedCents || 0) + delta);
+  const pct = goal.targetCents > 0 ? Math.min(100, Math.round((nextSaved / goal.targetCents) * 100)) : 0;
+  previewEl.textContent = amountCents > 0
+    ? `Vai ficar ${formatMoney(nextSaved)} / ${formatMoney(goal.targetCents)} (${pct}%)`
+    : `Atual: ${formatMoney(goal.savedCents)} / ${formatMoney(goal.targetCents)}`;
+}
+
+function openGoalDeposit(id) {
+  const goal = state.goals.find((g) => g.id === id);
+  if (!goal) return;
+  state.goalDepositOp = 'add';
+  $('#goal-deposit-id').value = goal.id;
+  $('#goal-deposit-title').textContent = goal.name;
+  $('#goal-deposit-amount').value = '';
+  $('#goal-deposit-error').textContent = '';
+  updateGoalDepositPreview();
+  const dlg = $('#goal-deposit-sheet');
+  if (!dlg.open) dlg.showModal();
+  setTimeout(() => $('#goal-deposit-amount').focus(), 60);
+}
+
+function openEditGoal(id) {
+  const goal = state.goals.find((g) => g.id === id);
+  if (!goal) return;
+  $('#edit-goal-id').value = goal.id;
+  $('#edit-goal-name').value = goal.name || '';
+  $('#edit-goal-target').value = formatInputMoney(goal.targetCents);
+  $('#edit-goal-saved').value = formatInputMoney(goal.savedCents);
+  $('#edit-goal-monthly').value = formatInputMoney(goal.monthlyContributionCents);
+  $('#edit-goal-error').textContent = '';
+  const dlg = $('#edit-goal-sheet');
+  if (!dlg.open) dlg.showModal();
 }
 
 /* ===========================
@@ -1531,22 +1595,96 @@ function bindEvents() {
     showToast('Meta criada!');
   });
 
-  $('#goals-list').addEventListener('click', async (e) => {
-    const add50 = e.target.closest('[data-goal-add50]');
-    if (add50) {
-      const data = await api(`/api/goals/${encodeURIComponent(add50.dataset.goalAdd50)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ addSavedCents: 5000 }),
-      });
-      applyServerState(data);
-      showToast('+ R$ 50 na meta!');
+  $('#goals-list').addEventListener('click', (e) => {
+    const depBtn = e.target.closest('[data-goal-deposit]');
+    if (depBtn) {
+      openGoalDeposit(depBtn.dataset.goalDeposit);
       return;
     }
-    const del = e.target.closest('[data-del-goal]');
-    if (del) {
-      const data = await api(`/api/goals/${encodeURIComponent(del.dataset.delGoal)}`, { method: 'DELETE' });
+    const editBtn = e.target.closest('[data-goal-edit]');
+    if (editBtn) {
+      openEditGoal(editBtn.dataset.goalEdit);
+    }
+  });
+
+  // Goal Deposit / Withdraw Sheet events
+  $$('#goal-deposit-sheet .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.goalDepositOp = btn.dataset.goalOp;
+      updateGoalDepositPreview();
+    });
+  });
+
+  $$('[data-goal-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const add = Number(btn.dataset.goalPreset) * 100;
+      const current = parseCentsInput($('#goal-deposit-amount').value);
+      $('#goal-deposit-amount').value = formatInputMoney(current + add);
+      updateGoalDepositPreview();
+    });
+  });
+
+  $('#goal-deposit-amount').addEventListener('input', updateGoalDepositPreview);
+
+  $('#goal-deposit-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#goal-deposit-error').textContent = '';
+    const id = $('#goal-deposit-id').value;
+    const amountCents = parseCentsInput($('#goal-deposit-amount').value);
+    if (amountCents <= 0) {
+      $('#goal-deposit-error').textContent = 'Digite um valor maior que zero.';
+      return;
+    }
+    const isAdd = state.goalDepositOp === 'add';
+    const delta = isAdd ? amountCents : -amountCents;
+    try {
+      const data = await api(`/api/goals/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ addSavedCents: delta }),
+      });
+      $('#goal-deposit-sheet').close();
+      applyServerState(data);
+      showToast(isAdd ? `+ ${formatMoney(amountCents)} na meta!` : `− ${formatMoney(amountCents)} retirado da meta.`);
+    } catch (err) {
+      $('#goal-deposit-error').textContent = err.message;
+    }
+  });
+
+  // Edit Goal Sheet events
+  $('#edit-goal-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#edit-goal-error').textContent = '';
+    const id = $('#edit-goal-id').value;
+    const name = $('#edit-goal-name').value.trim();
+    const targetCents = parseCentsInput($('#edit-goal-target').value);
+    const savedCents = parseCentsInput($('#edit-goal-saved').value);
+    const monthlyContributionCents = parseCentsInput($('#edit-goal-monthly').value);
+    if (!name || targetCents <= 0) {
+      $('#edit-goal-error').textContent = 'Informe nome e valor-alvo maior que zero.';
+      return;
+    }
+    try {
+      const data = await api(`/api/goals/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name, targetCents, savedCents, monthlyContributionCents }),
+      });
+      $('#edit-goal-sheet').close();
+      applyServerState(data);
+      showToast('Meta atualizada!');
+    } catch (err) {
+      $('#edit-goal-error').textContent = err.message;
+    }
+  });
+
+  $('#delete-goal-btn').addEventListener('click', async () => {
+    const id = $('#edit-goal-id').value;
+    try {
+      const data = await api(`/api/goals/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      $('#edit-goal-sheet').close();
       applyServerState(data);
       showToast('Meta apagada.');
+    } catch (err) {
+      $('#edit-goal-error').textContent = err.message;
     }
   });
 
